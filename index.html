@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AlphaPager</title>
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+
+  <!-- !! PASTE YOUR FIREBASE CONFIG HERE !! -->
+
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getDatabase, ref, push, onChildAdded, query, orderByChild, limitToLast } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD0RU-uE1O2W_f9JhBIE2WBr9OaUd3AugM",
+      authDomain: "pager-44089.firebaseapp.com",
+      databaseURL: "https://pager-44089-default-rtdb.firebaseio.com",
+      projectId: "pager-44089",
+      storageBucket: "pager-44089.firebasestorage.app",
+      messagingSenderId: "879373717656",
+      appId: "1:879373717656:web:c172e6f75dcf7d010e40ed",
+      measurementId: "G-FYV9B4SRJG"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    window._db = db;
+    window._ref = ref;
+    window._push = push;
+    window._onChildAdded = onChildAdded;
+    window._query = query;
+    window._orderByChild = orderByChild;
+    window._limitToLast = limitToLast;
+
+    window.dispatchEvent(new Event('firebase-ready'));
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      height: 100%;
+      background: #111;
+      overscroll-behavior: none;
+    }
+
+    .wrap {
+      max-width: 430px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      background: #111;
+      font-family: 'VT323', monospace;
+      overflow: hidden;
+    }
+
+    /* ── NAME SCREEN ── */
+    .name-screen {
+      position: fixed;
+      inset: 0;
+      background: #0d0d0d;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 32px;
+      z-index: 100;
+    }
+
+    .name-screen.hidden {
+      display: none;
+    }
+
+    .ns-logo {
+      font-size: 36px;
+      color: #39FF14;
+      letter-spacing: 6px;
+      text-shadow: 0 0 16px #39FF1460;
+    }
+
+    .ns-sub {
+      font-size: 16px;
+      color: #444;
+      letter-spacing: 2px;
+    }
+
+    .ns-input {
+      width: 100%;
+      max-width: 280px;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 12px;
+      padding: 16px;
+      font-family: 'VT323', monospace;
+      font-size: 28px;
+      color: #39FF14;
+      letter-spacing: 3px;
+      text-align: center;
+      outline: none;
+      text-transform: uppercase;
+    }
+
+    .ns-input:focus {
+      border-color: #39FF1460;
+    }
+
+    .ns-input::placeholder {
+      color: #2a2a2a;
+    }
+
+    .ns-btn {
+      width: 100%;
+      max-width: 280px;
+      padding: 16px;
+      background: #1a3300;
+      border: 1px solid #39FF14;
+      border-radius: 12px;
+      font-family: 'VT323', monospace;
+      font-size: 24px;
+      color: #39FF14;
+      letter-spacing: 3px;
+      cursor: pointer;
+    }
+
+    .ns-btn:active {
+      background: #1e4400;
+    }
+
+    .ns-hint {
+      font-size: 14px;
+      color: #333;
+      letter-spacing: 1px;
+      text-align: center;
+    }
+
+    /* ── STATUS BAR ── */
+    .statusbar {
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px 6px;
+      font-size: 14px;
+      letter-spacing: 1px;
+      flex-shrink: 0;
+    }
+
+    .sb-signal {
+      color: #39FF14;
+    }
+
+    .sb-name {
+      color: #39FF14;
+      font-size: 16px;
+      letter-spacing: 3px;
+    }
+
+    .sb-time {
+      color: #444;
+    }
+
+    /* ── PAGER DEVICE ── */
+    .pager {
+      background: #1e1e1e;
+      border-radius: 16px;
+      margin: 10px 12px 0;
+      border: 2px solid #2a2a2a;
+      padding: 10px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .pager-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      font-size: 11px;
+      color: #444;
+      letter-spacing: 3px;
+    }
+
+    .signal {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+    }
+
+    .signal span {
+      width: 3px;
+      background: #39FF14;
+      border-radius: 1px;
+      box-shadow: 0 0 3px #39FF14;
+    }
+
+    .to-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .to-label {
+      font-size: 13px;
+      color: #444;
+      letter-spacing: 1px;
+    }
+
+    .to-val {
+      font-size: 17px;
+      color: #39FF14;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lcd {
+      background: #0a1a00;
+      border-radius: 8px;
+      border: 1px solid #1a3300;
+      padding: 10px 12px;
+      min-height: 68px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .lcd::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0, 0, 0, 0.07) 3px, rgba(0, 0, 0, 0.07) 4px);
+      pointer-events: none;
+    }
+
+    .lcd-text {
+      font-size: 22px;
+      color: #39FF14;
+      line-height: 1.3;
+      word-break: break-all;
+      position: relative;
+      z-index: 1;
+      min-height: 28px;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 20px;
+      background: #39FF14;
+      vertical-align: middle;
+      margin-left: 1px;
+      animation: blink 1s step-end infinite;
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: 0
+      }
+    }
+
+    .pager-btm {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #1a1a1a;
+      transition: background .1s, box-shadow .1s;
+    }
+
+    .led.on {
+      background: #39FF14;
+      box-shadow: 0 0 8px #39FF14;
+    }
+
+    .char-left {
+      font-size: 13px;
+      color: #333;
+      letter-spacing: 1px;
+    }
+
+    .send-pill {
+      background: #1a3300;
+      border: 1px solid #39FF14;
+      border-radius: 20px;
+      padding: 4px 14px;
+      font-size: 16px;
+      color: #39FF14;
+      cursor: pointer;
+      letter-spacing: 1px;
+    }
+
+    .send-pill:active {
+      background: #1e4400;
+    }
+
+    /* ── INBOX STRIP ── */
+    .inbox-strip {
+      margin: 8px 12px 0;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+      flex-shrink: 0;
+      border-bottom: 1px solid #1a1a1a;
+      padding-bottom: 8px;
+    }
+
+    .inbox-chip {
+      flex-shrink: 0;
+      background: #111;
+      border: 1px solid #1e1e1e;
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 14px;
+      color: #444;
+      cursor: pointer;
+      letter-spacing: 1px;
+      white-space: nowrap;
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: all .1s;
+    }
+
+    .inbox-chip.unread {
+      border-color: #39FF1440;
+      color: #39FF14;
+      background: #0a1a00;
+    }
+
+    .inbox-chip:active {
+      transform: scale(0.96);
+    }
+
+    .inbox-empty {
+      font-size: 14px;
+      color: #2a2a2a;
+      letter-spacing: 2px;
+      padding: 5px 0;
+    }
+
+    /* ── CONTACT CHIPS ── */
+    .chips-row {
+      margin: 6px 12px 0;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+
+    .chip {
+      flex-shrink: 0;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 15px;
+      color: #555;
+      cursor: pointer;
+      letter-spacing: 1px;
+      white-space: nowrap;
+      transition: all .1s;
+    }
+
+    .chip.active {
+      background: #1a3300;
+      border-color: #39FF14;
+      color: #39FF14;
+    }
+
+    .chip:active {
+      transform: scale(0.96);
+    }
+
+    /* ── KEYBOARD ── */
+    .kb {
+      flex: 1;
+      background: #0d0d0d;
+      border-top: 1px solid #1a1a1a;
+      margin-top: 8px;
+      padding: 6px 5px max(10px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .kb-row {
+      display: flex;
+      gap: 4px;
+      justify-content: center;
+    }
+
+    .key {
+      flex: 1;
+      background: #1a1a1a;
+      border: 1px solid #222;
+      border-radius: 8px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: #ccc;
+      cursor: pointer;
+      user-select: none;
+      transition: background .08s, transform .08s;
+      max-width: 40px;
+    }
+
+    .key:active,
+    .key.pressed {
+      background: #2a2a2a;
+      transform: scale(0.93);
+    }
+
+    .key.wide {
+      max-width: none;
+      flex: 1.5;
+      font-size: 13px;
+      letter-spacing: 1px;
+      color: #888;
+    }
+
+    .key.action {
+      background: #1a3300;
+      border-color: #2a4400;
+      color: #39FF14;
+      font-size: 14px;
+    }
+
+    .key.del {
+      color: #777;
+      font-size: 20px;
+    }
+
+    .key.space {
+      max-width: none;
+      flex: 4;
+      color: #555;
+      font-size: 13px;
+      letter-spacing: 2px;
+    }
+
+    .key.send-key {
+      background: #1a3300;
+      border-color: #39FF14;
+      color: #39FF14;
+      font-size: 14px;
+      max-width: none;
+      flex: 2;
+    }
+
+    .key.send-key:active {
+      background: #1e4400;
+    }
+
+    /* ── TOAST ── */
+    .toast-wrap {
+      position: fixed;
+      bottom: 90px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 99;
+    }
+
+    .toast {
+      background: #0a1a00;
+      border: 1px solid #39FF14;
+      border-radius: 20px;
+      padding: 8px 20px;
+      font-size: 16px;
+      color: #39FF14;
+      letter-spacing: 1px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity .25s, transform .25s;
+      max-width: 90%;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ── INBOX MODAL ── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: #111;
+      border-radius: 16px 16px 0 0;
+      border: 1px solid #222;
+      border-bottom: none;
+      width: 100%;
+      max-width: 430px;
+      padding: 16px;
+      max-height: 60vh;
+      overflow-y: auto;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      color: #39FF14;
+      letter-spacing: 2px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-close {
+      font-size: 18px;
+      color: #555;
+      cursor: pointer;
+    }
+
+    .modal-msg {
+      background: #0d0d0d;
+      border: 1px solid #1e1e1e;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 8px;
+    }
+
+    .modal-msg.unread {
+      border-color: #39FF1430;
+    }
+
+    .modal-from {
+      font-size: 18px;
+      color: #ccc;
+      letter-spacing: 1px;
+    }
+
+    .modal-msg.unread .modal-from {
+      color: #39FF14;
+    }
+
+    .modal-text {
+      font-size: 15px;
+      color: #555;
+      margin-top: 4px;
+      font-family: monospace;
+    }
+
+    .modal-msg.unread .modal-text {
+      color: #888;
+    }
+
+    .modal-time {
+      font-size: 13px;
+      color: #333;
+      margin-top: 4px;
+      letter-spacing: 1px;
+    }
+
+    .modal-empty {
+      font-size: 16px;
+      color: #2a2a2a;
+      letter-spacing: 2px;
+      text-align: center;
+      padding: 24px 0;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- NAME PICKER -->
+  <div class="name-screen" id="name-screen">
+    <div class="ns-logo">ALPHAPAGER</div>
+    <div class="ns-sub">// ENTER YOUR PAGER NAME</div>
+    <input class="ns-input" id="ns-input" placeholder="YOUR NAME" maxlength="12" autocomplete="off">
+    <button class="ns-btn" id="ns-btn">JOIN NETWORK</button>
+    <div class="ns-hint">share the link with your friends — they do the same</div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div class="wrap" id="main-app" style="display:none">
+
+    <div class="statusbar">
+      <span class="sb-signal">▐▐▐▐</span>
+      <span class="sb-name" id="sb-name"></span>
+      <span class="sb-time" id="sb-time"></span>
+    </div>
+
+    <div class="pager">
+      <div class="pager-top">
+        <span class="brand">ALPHAPAGER</span>
+        <div class="signal">
+          <span style="height:4px"></span><span style="height:7px"></span>
+          <span style="height:10px"></span><span style="height:13px"></span>
+        </div>
+      </div>
+      <div class="to-row">
+        <span class="to-label">TO:</span>
+        <span class="to-val" id="to-val">—</span>
+      </div>
+      <div class="lcd">
+        <div class="lcd-text" id="lcd-text"><span class="cursor"></span></div>
+      </div>
+      <div class="pager-btm">
+        <div class="led" id="led"></div>
+        <span class="char-left" id="char-left">160</span>
+        <div class="send-pill" id="send-pill">SEND</div>
+      </div>
+    </div>
+
+    <!-- INBOX STRIP -->
+    <div class="inbox-strip" id="inbox-strip">
+      <div class="inbox-empty">// NO MESSAGES YET</div>
+    </div>
+
+    <!-- CONTACT CHIPS -->
+    <div class="chips-row" id="chips-row"></div>
+
+    <!-- KEYBOARD -->
+    <div class="kb">
+      <div class="kb-row">
+        <div class="key" data-k="Q">Q</div>
+        <div class="key" data-k="W">W</div>
+        <div class="key" data-k="E">E</div>
+        <div class="key" data-k="R">R</div>
+        <div class="key" data-k="T">T</div>
+        <div class="key" data-k="Y">Y</div>
+        <div class="key" data-k="U">U</div>
+        <div class="key" data-k="I">I</div>
+        <div class="key" data-k="O">O</div>
+        <div class="key" data-k="P">P</div>
+      </div>
+      <div class="kb-row">
+        <div class="key" data-k="A">A</div>
+        <div class="key" data-k="S">S</div>
+        <div class="key" data-k="D">D</div>
+        <div class="key" data-k="F">F</div>
+        <div class="key" data-k="G">G</div>
+        <div class="key" data-k="H">H</div>
+        <div class="key" data-k="J">J</div>
+        <div class="key" data-k="K">K</div>
+        <div class="key" data-k="L">L</div>
+      </div>
+      <div class="kb-row">
+        <div class="key wide" data-k="NUM">123</div>
+        <div class="key" data-k="Z">Z</div>
+        <div class="key" data-k="X">X</div>
+        <div class="key" data-k="C">C</div>
+        <div class="key" data-k="V">V</div>
+        <div class="key" data-k="B">B</div>
+        <div class="key" data-k="N">N</div>
+        <div class="key" data-k="M">M</div>
+        <div class="key del" data-k="DEL">⌫</div>
+      </div>
+      <div class="kb-row">
+        <div class="key action wide" data-k="!">!</div>
+        <div class="key action wide" data-k="?">?</div>
+        <div class="key space" data-k=" ">SPACE</div>
+        <div class="key action wide" data-k=".">.</div>
+        <div class="key send-key" data-k="SEND">SEND</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- INBOX MODAL -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-title">
+        <span>// INBOX</span>
+        <span class="modal-close" id="modal-close">✕</span>
+      </div>
+      <div id="modal-msgs"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap">
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script>
+    let me = '';
+    let toContact = '';
+    let msg = '';
+    let numMode = false;
+    let contacts = [];
+    let inbox = [];
+    let db, dbRef, dbPush, dbOnChildAdded;
+
+    const nums = '1234567890';
+    const letters = 'QWERTYUIOPASDFGHJKLZXCVBNM'.split('');
+
+    // ── CLOCK ──
+    function updateClock() {
+      const n = new Date();
+      const t = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+      const el = document.getElementById('sb-time');
+      if (el) el.textContent = t;
+    }
+    updateClock(); setInterval(updateClock, 10000);
+
+    // ── NAME SCREEN ──
+    const nsInput = document.getElementById('ns-input');
+    nsInput.addEventListener('input', () => { nsInput.value = nsInput.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+    document.getElementById('ns-btn').onclick = startApp;
+    nsInput.addEventListener('keydown', e => { if (e.key === 'Enter') startApp(); });
+
+    function startApp() {
+      const name = nsInput.value.trim();
+      if (!name) { nsInput.style.borderColor = '#993300'; return; }
+      me = name;
+      localStorage.setItem('pager_name', me);
+      document.getElementById('name-screen').classList.add('hidden');
+      document.getElementById('main-app').style.display = 'flex';
+      document.getElementById('sb-name').textContent = me;
+      initFirebase();
+    }
+
+    // check if returning user
+    const saved = localStorage.getItem('pager_name');
+    if (saved) {
+      me = saved;
+      nsInput.value = me;
+    }
+
+    // ── FIREBASE INIT ──
+    window.addEventListener('firebase-ready', () => {
+      db = window._db;
+      dbRef = window._ref;
+      dbPush = window._push;
+      dbOnChildAdded = window._onChildAdded;
+      if (me) initFirebase();
+    });
+
+    function initFirebase() {
+      if (!db) return;
+
+      // register ourselves in /users
+      dbPush(dbRef(db, 'users'), { name: me, joined: Date.now() });
+
+      // listen for all users (contacts)
+      dbOnChildAdded(dbRef(db, 'users'), snap => {
+        const u = snap.val().name;
+        if (u && u !== me && !contacts.includes(u)) {
+          contacts.push(u);
+          renderChips();
+        }
+      });
+
+      // listen for messages sent to me
+      dbOnChildAdded(dbRef(db, 'messages'), snap => {
+        const m = snap.val();
+        if (!m) return;
+        if (m.to === me) {
+          inbox.unshift({ from: m.from, text: m.text, time: m.time, read: false, id: snap.key });
+
+          // add sender as contact if not there
+          if (!contacts.includes(m.from)) {
+            contacts.push(m.from);
+            renderChips();
+          }
+
+          renderInboxStrip();
+          blinkLed();
+          showToast('PAGE FROM ' + m.from);
+
+          // vibrate
+          if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+        }
+      });
+
+      document.getElementById('sb-name').textContent = me;
+    }
+
+    // ── CONTACTS / CHIPS ──
+    function renderChips() {
+      const row = document.getElementById('chips-row');
+      row.innerHTML = '';
+      if (contacts.length === 0) {
+        row.innerHTML = '<span style="font-size:13px;color:#2a2a2a;letter-spacing:1px;padding:5px 0">// waiting for friends to join...</span>';
+        return;
+      }
+      contacts.forEach(c => {
+        const el = document.createElement('div');
+        el.className = 'chip' + (c === toContact ? ' active' : '');
+        el.textContent = c;
+        el.onclick = () => {
+          toContact = c;
+          document.getElementById('to-val').textContent = c;
+          document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+          el.classList.add('active');
+        };
+        row.appendChild(el);
+      });
+      // auto-select first
+      if (!toContact && contacts.length > 0) {
+        toContact = contacts[0];
+        document.getElementById('to-val').textContent = toContact;
+        row.querySelector('.chip').classList.add('active');
+      }
+    }
+
+    // ── INBOX STRIP ──
+    function renderInboxStrip() {
+      const strip = document.getElementById('inbox-strip');
+      strip.innerHTML = '';
+      if (inbox.length === 0) {
+        strip.innerHTML = '<div class="inbox-empty">// NO MESSAGES YET</div>';
+        return;
+      }
+      inbox.slice(0, 8).forEach(m => {
+        const el = document.createElement('div');
+        el.className = 'inbox-chip' + (m.read ? '' : ' unread');
+        el.textContent = (m.read ? '' : '● ') + m.from + ': ' + m.text.slice(0, 18) + (m.text.length > 18 ? '…' : '');
+        el.onclick = () => { m.read = true; openModal(); renderInboxStrip(); };
+        strip.appendChild(el);
+      });
+    }
+
+    // ── INBOX MODAL ──
+    function openModal() {
+      const overlay = document.getElementById('modal');
+      const cont = document.getElementById('modal-msgs');
+      overlay.classList.add('open');
+      cont.innerHTML = '';
+      if (inbox.length === 0) {
+        cont.innerHTML = '<div class="modal-empty">// NO MESSAGES YET</div>';
+        return;
+      }
+      inbox.forEach(m => {
+        const d = document.createElement('div');
+        d.className = 'modal-msg' + (m.read ? '' : ' unread');
+        d.innerHTML = `<div class="modal-from">${m.from}</div>
+      <div class="modal-text">${m.text}</div>
+      <div class="modal-time">${m.time}</div>`;
+        d.onclick = () => { m.read = true; renderInboxStrip(); d.classList.remove('unread'); };
+        cont.appendChild(d);
+      });
+    }
+
+    document.getElementById('modal-close').onclick = () => document.getElementById('modal').classList.remove('open');
+    document.getElementById('modal').onclick = (e) => { if (e.target === document.getElementById('modal')) document.getElementById('modal').classList.remove('open'); };
+
+    // ── LCD ──
+    function renderLcd() {
+      const el = document.getElementById('lcd-text');
+      el.innerHTML = msg + '<span class="cursor"></span>';
+      const cl = document.getElementById('char-left');
+      cl.textContent = 160 - msg.length;
+      cl.style.color = msg.length > 140 ? '#FFA500' : '#333';
+    }
+
+    // ── SEND ──
+    function doSend() {
+      if (!msg.trim()) { showToast('TYPE A MESSAGE FIRST'); return; }
+      if (!toContact) { showToast('PICK A CONTACT'); return; }
+      if (!db) { showToast('NOT CONNECTED'); return; }
+
+      const now = new Date();
+      const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+      dbPush(dbRef(db, 'messages'), { from: me, to: toContact, text: msg, time });
+
+      const sent = msg;
+      msg = '';
+      renderLcd();
+      document.getElementById('lcd-text').innerHTML = 'SENT TO ' + toContact + '!<span class="cursor"></span>';
+      blinkLed();
+      showToast('PAGE SENT TO ' + toContact);
+      if (navigator.vibrate) navigator.vibrate(80);
+      setTimeout(renderLcd, 1500);
+    }
+
+    document.getElementById('send-pill').onclick = doSend;
+
+    // ── LED ──
+    function blinkLed() {
+      const l = document.getElementById('led');
+      l.classList.add('on');
+      setTimeout(() => l.classList.remove('on'), 600);
+      setTimeout(() => l.classList.add('on'), 900);
+      setTimeout(() => l.classList.remove('on'), 1300);
+    }
+
+    // ── TOAST ──
+    function showToast(m) {
+      const t = document.getElementById('toast');
+      t.textContent = m;
+      t.classList.add('show');
+      clearTimeout(t._tid);
+      t._tid = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    // ── KEYBOARD ──
+    let numKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+
+    function pressKey(k) {
+      if (k === 'DEL') { msg = msg.slice(0, -1); renderLcd(); return; }
+      if (k === 'SEND') { doSend(); return; }
+      if (k === 'NUM') {
+        numMode = !numMode;
+        const alpha = 'QWERTYUIOPASDFGHJKLZXCVBNM'.split('');
+        document.querySelectorAll('.key[data-k]').forEach(el => {
+          const orig = el.dataset.orig || el.dataset.k;
+          el.dataset.orig = orig;
+          if (alpha.includes(orig)) {
+            const idx = alpha.indexOf(orig);
+            if (numMode && idx < 10) {
+              el.textContent = nums[idx];
+              el.dataset.k = nums[idx];
+            } else {
+              el.textContent = orig;
+              el.dataset.k = orig;
+            }
+          }
+        });
+        return;
+      }
+      if (msg.length >= 160) return;
+      msg += k;
+      renderLcd();
+    }
+
+    document.querySelectorAll('.key').forEach(el => {
+      el.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        el.classList.add('pressed');
+        pressKey(el.dataset.k);
+        setTimeout(() => el.classList.remove('pressed'), 120);
+      });
+    });
+
+    // ── INIT ──
+    renderLcd();
+    renderChips();
+    renderInboxStrip();
+
+    if (saved) {
+      document.getElementById('name-screen').classList.add('hidden');
+      document.getElementById('main-app').style.display = 'flex';
+      document.getElementById('sb-name').textContent = me;
+      // firebase will init via event or if already loaded
+      if (window._db) { db = window._db; dbRef = window._ref; dbPush = window._push; dbOnChildAdded = window._onChildAdded; initFirebase(); }
+    }
+  </script>
+</body>
+
+</html>
